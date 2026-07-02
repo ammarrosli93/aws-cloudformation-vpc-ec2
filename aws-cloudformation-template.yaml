@@ -1,0 +1,108 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: CloudFormation Challenge
+
+# Lab VPC with public subnet and IGW
+
+Parameters:
+  AmazonLinuxAMIID:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/amzn2-ami-hvm-x86_64-gp2
+
+  ChallengeLabVpcCidr:
+    Type: String
+    Default: 10.0.0.0/16
+    Description: CIDR block for VPC
+
+  PrivateSubnetCidr:
+    Type: String
+    Default: 10.0.0.0/24
+
+Resources:
+  #######
+  # Creating EC2 instances
+  #######
+
+  ChallengeInstances:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref AmazonLinuxAMIID
+      InstanceType: t3.micro
+      SubnetId: !Ref PrivateSubnet
+      SecurityGroupIds:
+        - !Ref InstanceSecurityGroup
+
+  ######
+  # Creating VPC with IGW
+  ######
+
+  ChallengeVPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref ChallengeLabVpcCidr
+      Tags:
+        - Key: Name
+          Value: Challenge VPC
+
+  IGW:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: Lab IGW
+
+  VPCtoIGWConnection:
+    Type: AWS::EC2::VPCGatewayAttachment
+    DependsOn:
+      - ChallengeVPC
+      - IGW
+    Properties:
+      InternetGatewayId: !Ref IGW
+      VpcId: !Ref ChallengeVPC
+
+  ######
+  # Private Route Table
+  ######
+
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref ChallengeVPC
+      Tags:
+        - Key: Name
+          Value: PrivateRouteTable
+
+  ######
+  # Private Subnet
+  ######
+
+  PrivateSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref ChallengeVPC
+      CidrBlock: !Ref PrivateSubnetCidr
+      AvailabilityZone: !Select
+        - 0
+        - !GetAZs
+          Ref: AWS::Region
+      Tags:
+        - Key: Name
+          Value: Private Subnet
+
+  ######
+  # Web Security Group
+  ######
+
+  InstanceSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref ChallengeVPC
+      GroupName: LabChallenge
+      GroupDescription: Enable SSH access via port 22
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: Challenges
